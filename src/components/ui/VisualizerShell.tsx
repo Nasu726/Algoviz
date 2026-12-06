@@ -31,6 +31,12 @@ const page: React.CSSProperties = {
 export const VisualizerShell: React.FC<Props> = ({
     title, compact, onBack, backConfirm, isHelpOpen, setIsHelpOpen, help, children,
 }) => {
+    // タブ・履歴・ブックマークでページを見分けられるように。一覧へ戻れば元の題に戻す
+    useEffect(() => {
+        document.title = `${title} | AlgoViz`;
+        return () => { document.title = 'AlgoViz'; };
+    }, [title]);
+
     const backToMenu = useCallback(() => {
         if (!backConfirm || window.confirm(backConfirm)) onBack();
     }, [backConfirm, onBack]);
