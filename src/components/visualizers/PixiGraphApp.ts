@@ -41,6 +41,11 @@ const MIN_SCALE = 0.05;
 const MAX_SCALE = 10;
 const WHEEL_ZOOM_STEP = 1.1;
 
+// 文字のテクスチャを拡大率に合わせて描き直す上限。文字は画面の倍率に関係なく
+// devicePixelRatio の解像度で作られるので、拡大するとにじむ。
+// 2 の冪の段でだけ描き直し、ズームの途中で毎フレーム作り直さないようにする。
+const MAX_TEXT_ZOOM = 4;
+
 // 頂点の脇に出す数値。ダイクストラの未到達は Infinity で渡ってくる。
 const formatNodeValue = (v: number) => (Number.isFinite(v) ? v.toString() : '\u221e');
 
@@ -652,8 +657,26 @@ export class PixiGraphApp {
         return baseAngle;
     }
 
+    // world の中の文字を、今の拡大率で読める解像度にそろえる。
+    // 文字は描くたびに増減するので、毎フレーム全部を確かめる (変わったものだけ描き直る)
+    private syncTextResolution() {
+        const zoom = Math.min(MAX_TEXT_ZOOM, 2 ** Math.ceil(Math.log2(Math.max(1, this.world.scale.x))));
+        const resolution = (window.devicePixelRatio || 1) * zoom;
+        const visit = (node: PIXI.Container) => {
+            for (const child of node.children) {
+                if (child instanceof PIXI.Text) {
+                    if (child.resolution !== resolution) child.resolution = resolution;
+                } else {
+                    visit(child);
+                }
+            }
+        };
+        visit(this.world);
+    }
+
     private renderLoop = () => {
         if (this.isDestroyed) return;
+        this.syncTextResolution();
 
         // レイアウトの収束計算だけを進める。アルゴリズムの1手 (step) は
         // 再生コントロール側が叩くので、描画ループからは呼ばない。
