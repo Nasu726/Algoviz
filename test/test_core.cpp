@@ -515,6 +515,71 @@ static void testRunToEndNotInterruptedNormally() {
 }
 
 // ==========================================
+// テスト5b: 出力の上限と、履歴が出力・入力を正しく戻すこと
+//
+// 出力し続けるプログラムを一気に実行すると、以前は出力が際限なく伸び、
+// 履歴が1ステップごとに出力全体を複製して WASM がメモリ不足で落ちた。
+// ==========================================
+
+static void testOutputLimitStopsRunaway() {
+    beginTest("出力し続けるプログラムは出力の上限でエラーになって止まる");
+
+    Brainfuck bf;
+    bf.load("+[.]", "");
+    bf.runToEnd();
+
+    Fingerprint f = fingerprint(bf, 0, 4);
+    CHECK(f.isError);
+    CHECK(!f.errorMessage.empty());
+    CHECK_EQ(f.output.size(), (std::size_t)(1 << 20));
+
+    // エラーのあとは進まない
+    CHECK(!bf.step());
+    CHECK_EQ(bf.getOutput().size(), (std::size_t)(1 << 20));
+}
+
+static void testStepAfterOutputLimitStaysBounded() {
+    beginTest("上限で止まったあと戻って進め直しても出力は上限を超えない");
+
+    Brainfuck bf;
+    bf.load("+[.]", "");
+    bf.runToEnd();
+    // 1回戻ると実行前 (出力なし) へ戻る
+    bf.stepBack();
+    Fingerprint back = fingerprint(bf, 0, 4);
+    CHECK(!back.isError);
+    CHECK_EQ(back.output, std::string(""));
+
+    // 手で数ステップ進めると、出力は1文字ずつ増える
+    for (int i = 0; i < 7; i++) bf.step();  // + [ . ] . ] .
+    CHECK_EQ(bf.getOutput().size(), (std::size_t)3);
+}
+
+static void testStepBackRestoresInputAndOutput() {
+    beginTest("stepBack で入力の読み位置と出力が戻り、進め直すと同じ結果になる");
+
+    Brainfuck bf;
+    bf.load(",.,.,.", "abc");
+    stepUntilHalt(bf);
+    CHECK_EQ(bf.getOutput(), std::string("abc"));
+
+    // 最後の "," と "." を取り消す
+    bf.stepBack();
+    bf.stepBack();
+    CHECK_EQ(bf.getOutput(), std::string("ab"));
+
+    // 進め直すと、同じ入力をもう一度読んで同じ出力になる
+    stepUntilHalt(bf);
+    CHECK_EQ(bf.getOutput(), std::string("abc"));
+
+    // 全部戻ると、最初の入力から読み直せる
+    for (int i = 0; i < 6; i++) bf.stepBack();
+    CHECK_EQ(bf.getOutput(), std::string(""));
+    stepUntilHalt(bf);
+    CHECK_EQ(bf.getOutput(), std::string("abc"));
+}
+
+// ==========================================
 // テスト6: load でエンジンが初期状態に戻る
 // ==========================================
 
@@ -6721,6 +6786,9 @@ int main(int argc, char** argv) {
     testRunToEndTerminatesOnInfiniteLoop();
     testInterruptedClearsOnStep();
     testRunToEndNotInterruptedNormally();
+    testOutputLimitStopsRunaway();
+    testStepAfterOutputLimitStaysBounded();
+    testStepBackRestoresInputAndOutput();
     testLoadResetsState();
     testLoadSkipsToFirstCommand();
     testGetStateWindow();
