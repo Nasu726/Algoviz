@@ -123,6 +123,13 @@ const infinite = engine.getState({ start: 0, range: 4 });
 checkEq('ステップ上限で中断される', infinite.interrupted, true);
 check(`妥当な時間で返る (実測 ${elapsed}ms)`, elapsed < 30000);
 
+// --- 出力し続けるプログラムでメモリを食い潰さない ---
+section('出力の上限');
+engine.load('+[.]', '');
+engine.runToEnd();
+checkEq('出力の上限でエラーになる', engine.getState({ start: 0, range: 4 }).isError, true);
+checkEq('出力は 1MB で止まる', engine.getOutput().length, 1 << 20);
+
 // --- ステップ実行とステップバック ---
 section('ステップ実行 / ステップバック');
 engine.load('+++.', '');
