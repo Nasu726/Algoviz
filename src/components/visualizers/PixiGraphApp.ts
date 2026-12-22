@@ -295,9 +295,14 @@ export class PixiGraphApp {
         return num.toString().split('').map(digit => subscripts[parseInt(digit, 10)]).join('');
     }
 
-    constructor(container: HTMLDivElement, engine: VisualizerEngine) {
+    // 描画ループで例外が出たときに呼ぶ。PixiJS の ticker は例外が出ると次のフレームを
+    // 予約しないので、黙ってキャンバスが止まらないよう React 側へ知らせる
+    private onError?: (error: unknown) => void;
+
+    constructor(container: HTMLDivElement, engine: VisualizerEngine, onError?: (error: unknown) => void) {
         this.container = container;
         this.engine = engine;
+        this.onError = onError;
         this.app = new PIXI.Application();
     }
 
@@ -654,6 +659,16 @@ export class PixiGraphApp {
 
     private renderLoop = () => {
         if (this.isDestroyed) return;
+        try {
+            this.renderFrame();
+        } catch (error) {
+            this.app.ticker.remove(this.renderLoop);
+            console.error(error);
+            this.onError?.(error);
+        }
+    };
+
+    private renderFrame() {
 
         // レイアウトの収束計算だけを進める。アルゴリズムの1手 (step) は
         // 再生コントロール側が叩くので、描画ループからは呼ばない。
@@ -1116,7 +1131,7 @@ export class PixiGraphApp {
         if (import.meta.env.DEV && this.fpsText) {
             this.fpsText.text = `FPS: ${Math.round(this.app.ticker.FPS)} / Visible: ${visibleNodeCount}`;
         }
-    };
+    }
 
     // ★ 破棄処理（Reactから呼ばれる）
     public destroy() {
