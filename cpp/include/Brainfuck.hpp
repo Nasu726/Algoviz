@@ -12,7 +12,8 @@ private:
     std::size_t ptr = 0;             // データポインタ
     std::size_t pc = 0;              // プログラムカウンタ
     
-    std::string inputBuffer;             // 入力バッファ
+    std::string inputBuffer;             // 入力 (load で受け取ったものを丸ごと持つ)
+    std::size_t inputPos = 0;            // 入力をどこまで読んだか
     std::string outputBuffer;            // 出力バッファ
     // 変数名バッファ
     std::unordered_map<std::size_t, std::string> nameBuffer;
@@ -31,13 +32,20 @@ private:
     // 保持するスナップショットの数。1つあたりテープ 30000 バイトを複製する。
     static constexpr std::size_t HISTORY_LIMIT = 1000;
 
+    // 出力の上限 (バイト)。出力し続けるプログラム (例: "+[.]") を一気に実行すると
+    // 出力が際限なく伸び、画面への受け渡しも含めてメモリを食い潰す。超えたらエラーで止める。
+    static constexpr std::size_t OUTPUT_LIMIT = 1 << 20;
+
+    // 出力は末尾に足すだけ、入力は先頭から読むだけなので、履歴には文字列そのものではなく
+    // 「その時点の出力の長さ」と「入力の読み位置」だけを持てば戻せる。
+    // 文字列を丸ごと持つと、1ステップごとに出力全体を複製してメモリが溢れる。
     struct Snapshot {
         std::vector<uint8_t> tape;       // メモリ
         std::size_t ptr = 0;             // データポインタ
         std::size_t pc = 0;              // プログラムカウンタ
         
-        std::string inputBuffer;         // 入力バッファ
-        std::string outputBuffer;        // 出力バッファ
+        std::size_t inputPos = 0;        // 入力の読み位置
+        std::size_t outputLength = 0;    // 出力の長さ
         // 変数名バッファ
         std::unordered_map<std::size_t, std::string> nameBuffer;
         long long int stepCount = 0;               // 実行ステップ数カウント 

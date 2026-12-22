@@ -36,6 +36,7 @@ bool Brainfuck::isValidCommand(char c) const {
 void Brainfuck::load(const std::string& source, const std::string& input) {
     code = source;
     inputBuffer = input;
+    inputPos = 0;
     outputBuffer = "";
     errorMessage = "";
     ptr = 0;
@@ -55,7 +56,7 @@ void Brainfuck::load(const std::string& source, const std::string& input) {
 }
 
 void Brainfuck::pushHistory() {
-    history.push_back({tape, ptr, pc, inputBuffer, outputBuffer, nameBuffer, stepCount});
+    history.push_back({tape, ptr, pc, inputPos, outputBuffer.size(), nameBuffer, stepCount});
     if (history.size() > HISTORY_LIMIT) history.erase(history.begin());
 }
 
@@ -109,11 +110,18 @@ bool Brainfuck::execOne(bool record) {
             break;
         case '+': tape[ptr] = (tape[ptr] + 1) % modi; break;
         case '-': tape[ptr] = (tape[ptr] + modi - 1) % modi; break;
-        case '.': outputBuffer += static_cast<char>(tape[ptr]); break;
+        case '.':
+            if (outputBuffer.size() >= OUTPUT_LIMIT) {
+                error = true;
+                errorMessage = "出力が上限 (" + std::to_string(OUTPUT_LIMIT / (1 << 20)) + "MB) に達したため停止しました";
+                return false;
+            }
+            outputBuffer += static_cast<char>(tape[ptr]);
+            break;
         case ',':
-            if (!inputBuffer.empty()) {
-                tape[ptr] = static_cast<uint8_t>(inputBuffer.front()) % modi;
-                inputBuffer.erase(0, 1);
+            if (inputPos < inputBuffer.size()) {
+                tape[ptr] = static_cast<uint8_t>(inputBuffer[inputPos]) % modi;
+                inputPos++;
             } else {
                 tape[ptr] = modi - 1; // EOF は -1 (mod256 なら 255、mod128 なら 127)
             }
@@ -173,8 +181,8 @@ void Brainfuck::stepBack() {
     tape = lastState.tape;
     ptr  = lastState.ptr;
     pc   = lastState.pc;
-    inputBuffer  = lastState.inputBuffer;
-    outputBuffer = lastState.outputBuffer;
+    inputPos     = lastState.inputPos;
+    outputBuffer.resize(lastState.outputLength);
     nameBuffer = lastState.nameBuffer;
     stepCount    = lastState.stepCount;
 
