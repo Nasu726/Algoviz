@@ -279,6 +279,49 @@ engine.load('setOps', 'sum 3');
 engine.runToEnd();
 checkEq('Fenwick 木の先頭からの和', engine.getState({}).answer, 16);
 
+// --- 出荷する名前が全部つながっているか ---
+// setAlgorithm は知らない名前を渡しても落ちず、前のアルゴリズムのまま動く。
+// 前のものが残っていれば気づけるように、毎回 Brainfuck へ戻してから切り替える
+function runAs(name, ...loads) {
+    section(name);
+    engine.setAlgorithm('brainfuck');
+    engine.setAlgorithm(name);
+    for (const [command, value] of loads) engine.load(command, value);
+    engine.runToEnd();
+    const s = engine.getState({});
+    check('グラフ系の状態が返る (名前がつながっている)', s.nodes !== undefined);
+    checkEq('最後まで進む', s.finished, true);
+    return s;
+}
+const nodeValues = (s) =>
+    s.nodes === undefined ? '' : [...s.nodes].filter((_, i) => i % NODE_STRIDE === 2).join(' ');
+
+for (const name of ['bubble', 'selection', 'insertion', 'shaker', 'quick', 'merge', 'bucket', 'radix']) {
+    const s = runAs(name, ['setValues', '5 3 8 1 9 2']);
+    checkEq('昇順に並ぶ', nodeValues(s).split(' ').slice(0, 6).join(' '), '1 2 3 5 8 9');
+}
+
+for (const name of ['linear', 'binary']) {
+    const s = runAs(name, ['setValues', '2 4 6 8'], ['setTarget', '6']);
+    checkEq('見つけた位置', s.foundAt, 2);
+}
+
+checkEq('最後に入れたものから出る',
+    runAs('stack', ['setValues', 'push 1 push 2 push 3 pop']).held?.join(' '), '1 2');
+checkEq('最初に入れたものから出る',
+    runAs('queue', ['setValues', 'push 1 push 2 push 3 pop']).held?.join(' '), '2 3');
+checkEq('両端から出し入れできる',
+    runAs('deque', ['setValues', 'pushR 1 pushL 2 pushR 3 popL']).held?.join(' '), '1 3');
+
+checkEq('二分探索木に全部入る', runAs('bst', ['setValues', '4 2 6 1 3']).insertedCount, 5);
+checkEq('AVL 木は昇順に入れても低いまま', runAs('avl', ['setValues', '1 2 3 4 5 6 7']).treeHeight, 3);
+checkEq('B 木に全部入る',
+    runAs('btree', ['setValues', '1 2 3 4 5 6 7']).nodeLabels?.join(' ').split(' ').sort().join(' '),
+    '1 2 3 4 5 6 7');
+checkEq('最大ヒープの根が最大値', nodeValues(runAs('heap', ['setValues', '3 1 7 5'])).split(' ')[0], '7');
+checkEq('trie の単語の終わりの数', runAs('trie', ['setWords', 'car cat dog']).acceptingStates?.length, 3);
+checkEq('ハフマン木が1本にまとまる', runAs('huffman', ['setText', 'aabbbc']).rootCount, 1);
+
 if (failures === 0) {
     console.log(`smoke: OK (${checks} checks)`);
     process.exit(0);
