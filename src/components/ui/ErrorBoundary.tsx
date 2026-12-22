@@ -26,6 +26,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
     console.error(error, info.componentStack);
+    // ブラウザの「戻る」は URL を変えるだけで、この画面は残る。移った先で読み込み直す
+    window.addEventListener('popstate', () => window.location.reload(), { once: true });
   }
 
   render() {
