@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PixiGraphApp } from './PixiGraphApp';
 import type { VisualizerEngine } from '../../types/engine';
 
@@ -10,12 +10,16 @@ interface GraphRendererProps {
 export const GraphRenderer: React.FC<GraphRendererProps> = ({ engine, showWeights }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const pixiAppRef = useRef<PixiGraphApp | null>(null);
+  // 描画ループの例外を描画中に投げ直し、外側の ErrorBoundary に受け止めさせる
+  const [, setRenderError] = useState<unknown>(null);
 
   // 初回マウント時のセットアップ
   useEffect(() => {
     if (!containerRef.current || !engine) return;
 
-    const app = new PixiGraphApp(containerRef.current, engine);
+    const app = new PixiGraphApp(containerRef.current, engine, (error) => {
+      setRenderError(() => { throw error; });
+    });
     pixiAppRef.current = app;
     app.init();
 

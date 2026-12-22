@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect } from 'react';
 import { Popup } from './popup';
+import { isEditableTarget } from '../../hooks/keyboardShortcut';
 
 interface Props {
     /** ページの題。ヘルプの見出しにも使う */
@@ -45,6 +46,8 @@ export const VisualizerShell: React.FC<Props> = ({
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
             if (event.key !== 'Escape' || isHelpOpen) return;
+            // 入力欄の Esc (変換の取り消しなど) で一覧へ戻ると、書いたグラフや配列が消える
+            if (event.isComposing || isEditableTarget(event.target)) return;
             event.preventDefault();
             backToMenu();
         };

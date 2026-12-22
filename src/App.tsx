@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import type { VisualizerEngine } from './types/engine';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
 import { MenuPage } from './pages/Menu';
 import { BrainfuckPage } from './pages/BrainfuckPage';
@@ -29,7 +30,7 @@ const loadEngine = () => {
             return;
           }
           existing.addEventListener('load', () => resolve(), { once: true });
-          existing.addEventListener('error', () => reject(new Error('core.js failed to load.')), { once: true });
+          existing.addEventListener('error', () => reject(new Error('core.js の読み込みに失敗しました。')), { once: true });
           return;
         }
 
@@ -41,7 +42,11 @@ const loadEngine = () => {
           script.dataset.loaded = 'true';
           resolve();
         }, { once: true });
-        script.addEventListener('error', () => reject(new Error('core.js failed to load.')), { once: true });
+        script.addEventListener('error', () => {
+          // 失敗した要素を残すと、次の再試行が二度と来ない load / error を待ち続ける
+          script.remove();
+          reject(new Error('core.js の読み込みに失敗しました。'));
+        }, { once: true });
         document.head.appendChild(script);
       });
     }
@@ -69,6 +74,7 @@ const loadEngine = () => {
 function EngineGate({ children }: { children: (engine: VisualizerEngine) => ReactNode }) {
   const [engine, setEngine] = useState<VisualizerEngine | null>(null);
   const [loadError, setLoadError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -77,13 +83,20 @@ function EngineGate({ children }: { children: (engine: VisualizerEngine) => Reac
       (error) => { if (active) setLoadError(error instanceof Error ? error.message : String(error)); },
     );
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
 
   if (loadError) {
     return (
-      <div style={{ color: '#b71c1c', padding: 20, fontFamily: 'sans-serif' }}>
-        <h2>System Error</h2>
-        <p>{loadError}</p>
+      <div style={{ padding: 20, fontFamily: 'sans-serif' }}>
+        <h2 style={{ color: '#b71c1c' }}>エンジンを起動できませんでした</h2>
+        <p>通信が切れていた可能性があります。もう一度試すか、ページを読み込み直してください。</p>
+        <p style={{ color: '#555' }}>{loadError}</p>
+        <button
+          onClick={() => { setLoadError(''); setAttempt((n) => n + 1); }}
+          style={{ cursor: 'pointer' }}
+        >
+          もう一度試す
+        </button>
       </div>
     );
   }
@@ -127,6 +140,7 @@ function GraphWrapper({ engine, variant }: { engine: VisualizerEngine; variant: 
 function App() {
   return (
     <BrowserRouter>
+      <ErrorBoundary>
       <Routes>
         {/* 一覧は WASM と独立して即表示する */}
         <Route path="/" element={<MainMenu />} />
@@ -240,6 +254,7 @@ function App() {
         {/* 定義の無いパスは真っ白になるので、トップへ送る */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </ErrorBoundary>
     </BrowserRouter>
   );
 }
