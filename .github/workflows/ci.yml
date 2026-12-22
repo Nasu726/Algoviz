@@ -19,8 +19,8 @@ jobs:
       - run: npx tsc -b
       - run: npx eslint .
       - run: npm run build
-      # 出荷する public/wasm/core.js への疎通。C++ を変えたのに
-      # WASM を再ビルドし忘れているとここで落ちる。
+      # 出荷する public/wasm/core.js への疎通。
+      # C++ との食い違いは、下の core ジョブが作り直して比べる。
       # CI のログは読む人しかいないので、落ちた場所が分かるよう進行も出す
       - run: npm run test:smoke -- --verbose
 
@@ -43,3 +43,14 @@ jobs:
             --bind -o test/out/test_core.js
       # 途中でクラッシュしたときに位置が分かるよう、CI では進行も出す
       - run: node test/out/test_core.js --verbose
+      # C++ を変えたのに WASM を再ビルドし忘れているとここで落ちる。
+      # emscripten の版を固定しているので、作り直すとコミット済みのものと1バイトも違わない。
+      # オプションが食い違わないよう、npm run build:wasm のコマンドをそのまま使う
+      # (%cd% は Windows 向けなので読み替える)
+      - name: check shipped wasm
+        run: |
+          eval "$(node -p "require('./package.json').scripts['build:wasm'].replace('%cd%', process.cwd())")"
+          if ! git -c core.fileMode=false diff --exit-code --stat -- public/wasm; then
+            echo "::error::public/wasm が C++ と食い違っています。npm run build:wasm で作り直してコミットしてください"
+            exit 1
+          fi
