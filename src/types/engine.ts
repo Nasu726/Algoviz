@@ -342,9 +342,14 @@ export interface VisualizerModule {
     VisualizerEngine: new () => VisualizerEngine;
 }
 
-export type CreateVisualizerModule = () => Promise<VisualizerModule>;
+export type CreateVisualizerModule = (options?: {
+    /** core.js が読むファイル (core.wasm) の URL を決める */
+    locateFile?: (file: string) => string;
+}) => Promise<VisualizerModule>;
 
 declare global {
-    /** index.html が読み込む /wasm/core.js が生やす */
+    /** App.tsx が読み込む /wasm/core.js が生やす */
     var createVisualizerModule: CreateVisualizerModule | undefined;
+    /** public/wasm/ の中身のハッシュ。vite.config.ts が埋め込む */
+    const __WASM_HASH__: string;
 }

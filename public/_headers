@@ -1,6 +1,5 @@
 # core.js と core.wasm は対で読む。片方だけキャッシュに残ると embind の対応がずれて落ちる。
-# core.wasm にはこれが効く。core.js は Cloudflare のゾーン設定 (Browser Cache TTL, 4 時間) が
-# 上書きするので効かない。core.js が変わった直後は、前に開いた人が最大 4 時間真っ白になる。
-# それは許容している。困ったら Browser Cache TTL を「Respect Existing Headers」にする。
+# core.js は Cloudflare のゾーン設定 (Browser Cache TTL, 4 時間) がここの指定を上書きするので、
+# 読み込む側 (src/App.tsx) が URL に中身のハッシュを付けて、変わったら取り直させている。
 /wasm/*
   Cache-Control: no-cache
