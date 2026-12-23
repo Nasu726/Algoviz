@@ -343,6 +343,9 @@ export class PixiGraphApp {
         // 表示領域が変わったので、全体が収まるよう合わせ直す
         this.needsFit = true;
         this.userAdjusted = false;
+        // 収める範囲を自分で決めているもの (スタックなど) は、範囲が変わったときしか
+        // 合わせない。範囲が同じでも合わせ直させる
+        this.lastViewBounds = '';
         // 大きさを変えるとキャンバスの中身は消える。同じ大きさでも消える
         this.needsRedraw = true;
     }
