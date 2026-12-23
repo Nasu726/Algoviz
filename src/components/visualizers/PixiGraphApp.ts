@@ -754,6 +754,10 @@ export class PixiGraphApp {
             this.lastViewBounds = '';
         }
 
+        // カメラは文字も収まるように合わせるので、合わせる前に置く。
+        // 後にすると、開いた直後だけ文字を数えずに合わせてしまう
+        this.updateLabels(state.labels ?? []);
+
         // 収束を待たずに追従させる。木は挿入のたびに形が変わるので、
         // 安定するまで待つと育った先が画面の外へ出たままになる。
         //
@@ -789,7 +793,6 @@ export class PixiGraphApp {
         this.digitCount = state.digitCount ?? 0;
         this.digitFocus = state.digitFocus ?? -1;
         this.digitBase = state.digitBase ?? 10;
-        this.updateLabels(state.labels ?? []);
 
         // 節点を描く前に進める。飛んでいる値のマスは節点側で描かない
         if (!this.updateHeldValue(state, nodeArray)) {
