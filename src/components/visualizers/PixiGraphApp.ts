@@ -1,5 +1,6 @@
 import * as PIXI from 'pixi.js';
 import type { VisualizerEngine, GraphState } from '../../types/engine';
+import { sameState, snapshotState } from './stateDiff';
 
 // C++ 側 GraphData の配列レイアウト。ここを変えるときは GraphData.hpp も揃える。
 const NODE_STRIDE = 4; // [x, y, weight, colorId]
@@ -31,6 +32,9 @@ const HELD_LIFT = 58;
 // 詰めるのにかかる数に合わせてある。距離で終わりを決めると、落とす先の
 // マス自身も動いている間は縮まらず、いつまでも消えないことがある。
 const DROP_FRAMES = 24;
+// 浮かせた値が落ち着いたとみなす、目標までの距離。最大まで拡大しても
+// 1ピクセルに届かないので、ここで止めても跳ねて見えない
+const HELD_EPSILON = 0.01;
 
 // この縮尺より小さいと文字が数ピクセルにしか描かれず読めない。
 // 描いても情報にならないうえに、辺の多いグラフでは描画コストの主因になる。
@@ -103,6 +107,8 @@ export class PixiGraphApp {
     private digitFocus = -1;
     private digitBase = 10;
     private helding: boolean = false;
+    // 浮かせた値が、目標の場所へ動いている途中か
+    private heldMoving: boolean = false;
     private dropFrames: number = 0;
     private dropIndex: number = -1;
     private labelMode: GraphState['labelMode'] = 'index';
@@ -119,6 +125,12 @@ export class PixiGraphApp {
     private needsFit = false;
     // 利用者が自分でカメラを動かしたか。動かしたなら自動の追従はやめる
     private userAdjusted = false;
+
+    // 最後に描いたときの状態と見え方。どちらも変わっていなければ描き直さない
+    private drawnState: GraphState | null = null;
+    private drawnView = '';
+    // 状態も見え方も同じでも、次のフレームを描く必要があるか
+    private needsRedraw = true;
 
     // マウス操作用
     private isDragging = false;
@@ -212,6 +224,7 @@ export class PixiGraphApp {
         const held = state.heldValue ?? -1;
         const hole = state.holeIndex ?? -1;
         this.holeIndex = hole;
+        this.heldMoving = false;
 
         const at = (i: number, dy: number) => ({
             x: nodeArray[i * NODE_STRIDE], y: nodeArray[i * NODE_STRIDE + 1] + dy,
@@ -231,6 +244,9 @@ export class PixiGraphApp {
             const to = at(hole, -HELD_LIFT);
             this.flyX += (to.x - this.flyX) * VALUE_EASE;
             this.flyY += (to.y - this.flyY) * VALUE_EASE;
+            this.heldMoving = Math.hypot(to.x - this.flyX, to.y - this.flyY) >= HELD_EPSILON;
+            // 十分近づいたら、ぴったり合わせて終わりにする
+            if (!this.heldMoving) { this.flyX = to.x; this.flyY = to.y; }
             this.drawHeld(held);
             return true;
         }
@@ -327,6 +343,8 @@ export class PixiGraphApp {
         // 表示領域が変わったので、全体が収まるよう合わせ直す
         this.needsFit = true;
         this.userAdjusted = false;
+        // 大きさを変えるとキャンバスの中身は消える。同じ大きさでも消える
+        this.needsRedraw = true;
     }
 
     // 初期化処理（Reactから呼ばれる）
@@ -380,7 +398,9 @@ export class PixiGraphApp {
 
         this.setupEvents();
         
-        // ゲームループの登録
+        // ゲームループの登録。PixiJS は放っておくと毎フレーム画面全体を描くので、
+        // それを外して、変化があったときだけ renderFrame から描く
+        this.app.ticker.remove(this.app.render, this.app);
         this.app.ticker.add(this.renderLoop);
         
         this.isInitialized = true;
@@ -539,7 +559,11 @@ export class PixiGraphApp {
         this.app.canvas.addEventListener('touchmove', this.onTouchMove, opts);
         this.app.canvas.addEventListener('touchend', this.onTouchEnd, opts);
         this.app.canvas.addEventListener('touchcancel', this.onTouchEnd, opts);
+        this.app.canvas.addEventListener('webglcontextrestored', this.onContextRestored);
     }
+
+    // GPU 側の中身が失われたあとは、何も変わっていなくても描き直す
+    private onContextRestored = () => { this.needsRedraw = true; };
 
     // クライアント座標をキャンバス内の座標へ。autoDensity なので CSS ピクセル = 論理ピクセル。
     private toCanvas(clientX: number, clientY: number) {
@@ -663,7 +687,7 @@ export class PixiGraphApp {
     }
 
     // world の中の文字を、今の拡大率で読める解像度にそろえる。
-    // 文字は描くたびに増減するので、毎フレーム全部を確かめる (変わったものだけ描き直る)
+    // 文字は描くたびに増減するので、描く直前に全部を確かめる (変わったものだけ描き直る)
     private syncTextResolution() {
         const zoom = Math.min(MAX_TEXT_ZOOM, 2 ** Math.ceil(Math.log2(Math.max(1, this.world.scale.x))));
         const resolution = (window.devicePixelRatio || 1) * zoom;
@@ -690,13 +714,24 @@ export class PixiGraphApp {
         }
     };
 
-    private renderFrame() {
-        this.syncTextResolution();
+    // 状態とは別に見た目を決めるもの。カメラは操作の種類ごとに印を付けず、結果の値で比べる
+    private viewKey(): string {
+        const { position, scale } = this.world;
+        const { width, height } = this.app.screen;
+        return [position.x, position.y, scale.x, width, height,
+                window.devicePixelRatio, this.showWeights].join(',');
+    }
 
+    private renderFrame() {
         // レイアウトの収束計算だけを進める。アルゴリズムの1手 (step) は
         // 再生コントロール側が叩くので、描画ループからは呼ばない。
         this.engine.prepare();
         const state = this.engine.getState<GraphState>({});
+
+        // 止まっている間は描かない。見ているだけで電池を使ってしまうため
+        if (!this.needsRedraw && this.drawnState && this.viewKey() === this.drawnView &&
+            sameState(this.drawnState, state)) return;
+
         const nodeArray = new Float32Array(state.nodes);
         const edgeArray = new Float32Array(state.edges);
 
@@ -1154,6 +1189,15 @@ export class PixiGraphApp {
         if (import.meta.env.DEV && this.fpsText) {
             this.fpsText.text = `FPS: ${Math.round(this.app.ticker.FPS)} / Visible: ${visibleNodeCount}`;
         }
+
+        this.syncTextResolution();
+        this.app.render();
+
+        // 描画側だけで進む動きと、収束を待っているカメラは、状態が同じでも次を描く
+        const fitting = !(box && box.length === 4) && this.needsFit && !this.userAdjusted;
+        this.needsRedraw = this.flying || this.heldMoving || this.dropFrames > 0 || fitting;
+        this.drawnState = snapshotState(state);
+        this.drawnView = this.viewKey();
     }
 
     // ★ 破棄処理（Reactから呼ばれる）
@@ -1165,6 +1209,7 @@ export class PixiGraphApp {
             this.app.canvas.removeEventListener('touchmove', this.onTouchMove);
             this.app.canvas.removeEventListener('touchend', this.onTouchEnd);
             this.app.canvas.removeEventListener('touchcancel', this.onTouchEnd);
+            this.app.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
             this.app.ticker.remove(this.renderLoop);
             this.app.stage.destroy({ children: true });
             this.app.destroy({ removeView: true });

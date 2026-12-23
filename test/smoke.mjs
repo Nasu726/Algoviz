@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { sameState, snapshotState } from '../src/components/visualizers/stateDiff.ts';
 
 // core.js は emcc が吐く CommonJS だが、ルートの package.json が
 // "type": "module" なので Node は .js を ESM として読み、module.exports が効かない。
@@ -291,7 +292,21 @@ function runAs(name, ...loads) {
     const s = engine.getState({});
     check('グラフ系の状態が返る (名前がつながっている)', s.nodes !== undefined);
     checkEq('最後まで進む', s.finished, true);
-    return s;
+    checkRedraw();
+    // nodes は WASM のメモリを直接見ているので、動かしたあとは取り直す
+    return engine.getState({});
+}
+
+// 描画側は、状態が前と同じなら描き直さない (PixiGraphApp.renderFrame)。
+// 止まっているのに毎回違う値が返ると描き続け、1手戻しても同じに見えると画面が古いまま残る
+function checkRedraw() {
+    for (let i = 0; i < 5000 && !engine.prepare(); i++);
+    const before = snapshotState(engine.getState({}));
+    engine.prepare();
+    check('止まっている間は状態が変わらない', sameState(before, engine.getState({})));
+    engine.stepBack();
+    check('1手戻すと状態が変わったと分かる', !sameState(before, engine.getState({})));
+    engine.runToEnd();
 }
 const nodeValues = (s) =>
     s.nodes === undefined ? '' : [...s.nodes].filter((_, i) => i % NODE_STRIDE === 2).join(' ');
@@ -321,6 +336,15 @@ checkEq('B 木に全部入る',
 checkEq('最大ヒープの根が最大値', nodeValues(runAs('heap', ['setValues', '3 1 7 5'])).split(' ')[0], '7');
 checkEq('trie の単語の終わりの数', runAs('trie', ['setWords', 'car cat dog']).acceptingStates?.length, 3);
 checkEq('ハフマン木が1本にまとまる', runAs('huffman', ['setText', 'aabbbc']).rootCount, 1);
+
+section('状態の比較');
+check('NaN 同士と Infinity 同士は同じ', sameState({ a: [NaN, Infinity] }, { a: [NaN, Infinity] }));
+check('配列の中身の違いが分かる', !sameState({ a: [{ x: 1 }] }, { a: [{ x: 2 }] }));
+check('項目が増えたのが分かる', !sameState({ a: 1 }, { a: 1, b: undefined }));
+const live = new Float32Array([1, 2]);
+const kept = snapshotState({ nodes: live });
+live[0] = 9;
+check('写したあとに元が変わっても気づける', !sameState(kept, { nodes: live }));
 
 if (failures === 0) {
     console.log(`smoke: OK (${checks} checks)`);
