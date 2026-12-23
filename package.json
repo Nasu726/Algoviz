@@ -9,6 +9,7 @@
     "build:wasm": "docker run --rm -v \"%cd%\":/src emscripten/emsdk:5.0.1 em++ cpp/main.cpp cpp/src/Brainfuck.cpp -std=c++23 -O3 -s WASM=1 -s MODULARIZE=1 -s EXPORT_NAME=\"createVisualizerModule\" -s ALLOW_MEMORY_GROWTH=1 --bind -o public/wasm/core.js",
     "test": "npm run --silent test:smoke && npm run --silent test:core",
     "test:smoke": "node test/smoke.mjs",
+    "test:ui": "node test/ui.mjs",
     "test:core": "npm run --silent build:test && node test/out/test_core.js",
     "build:test": "docker run --rm -v \"%cd%\":/src emscripten/emsdk:5.0.1 em++ test/test_core.cpp cpp/src/Brainfuck.cpp -std=c++23 -O1 -s ALLOW_MEMORY_GROWTH=1 -s ASSERTIONS=1 -s EXIT_RUNTIME=1 --bind -o test/out/test_core.js",
     "lint": "eslint .",
@@ -32,6 +33,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.5.7",
     "globals": "^17.13.0",
+    "playwright": "^1.66.1",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.48.0",
     "vite": "^7.3.1"

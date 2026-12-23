@@ -189,12 +189,23 @@ npm test --silent
 
 - `npm run test:core` — C++ ロジックを直接叩くテスト (Docker が必要)
 - `npm run test:smoke` — 出荷する `public/wasm/core.js` への疎通テスト (Docker 不要・1秒)
+- `npm run test:ui` — ビルドした画面を Chromium で開いて操作するテスト (`npm test` には含めない。1分ほど)
 
 成功時は結果の1行だけを出します。失敗したテストだけが名前と詳細を出すので、
 出力があれば何か壊れています。どこまで進んだか見たいときは `--verbose` を付けます。
 
 ```bash
 npm run test:core -- --verbose
+```
+
+画面のテストは `dist` を見るので、先にビルドします。ブラウザは初回だけ入れます。
+落ちたときは、食い違った画面が `test/out/ui` に残ります。`--only=stack` のように
+ページを絞れます。
+
+```bash
+npx playwright install chromium
+npm run build
+npm run test:ui
 ```
 
 `build:wasm` と `build:test` は Windows の `npm run` (cmd.exe) 前提で `%cd%` を
