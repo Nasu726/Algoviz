@@ -13,6 +13,10 @@ import type { GraphVariant } from './components/graph/types';
 import type { TreeVariant } from './components/tree/types';
 import type { ArrayVariant } from './components/array/types';
 
+// 前の版の core.js がブラウザに残っていても、新しい core.wasm と組み合わさらないように、
+// 中身のハッシュ (vite.config.ts) を両方の URL に付ける
+const wasmUrl = (file: string) => `/wasm/${file}?v=${__WASM_HASH__}`;
+
 let enginePromise: Promise<VisualizerEngine> | null = null;
 
 // 一覧には WASM は要らない。ビジュアライザを開いたときだけ core.js を読み、
@@ -35,7 +39,7 @@ const loadEngine = () => {
         }
 
         const script = document.createElement('script');
-        script.src = '/wasm/core.js';
+        script.src = wasmUrl('core.js');
         script.async = true;
         script.dataset.algovizWasm = 'true';
         script.addEventListener('load', () => {
@@ -56,7 +60,7 @@ const loadEngine = () => {
       throw new Error("'createVisualizerModule' is not defined.");
     }
 
-    const module = await createModule();
+    const module = await createModule({ locateFile: wasmUrl });
     if (!module.VisualizerEngine) {
       throw new Error('VisualizerEngine class not found in Wasm. Did you rebuild?');
     }
