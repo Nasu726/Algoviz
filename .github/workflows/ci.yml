@@ -24,6 +24,28 @@ jobs:
       # CI のログは読む人しかいないので、落ちた場所が分かるよう進行も出す
       - run: npm run test:smoke -- --verbose
 
+  ui:
+    name: 画面のテスト
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run build
+      # 全部のページを開いて操作する。落ちたときは、食い違った画面を artifact に残す
+      - run: npm run test:ui -- --verbose
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-screenshots
+          path: test/out/ui
+          if-no-files-found: ignore
+
   core:
     name: コアエンジンのテスト
     runs-on: ubuntu-latest
