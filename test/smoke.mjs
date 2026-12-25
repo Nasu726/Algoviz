@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { sameState, snapshotState } from '../src/components/visualizers/stateDiff.ts';
+import { parseValues, parseSingle, parseOps, byteToIndex } from '../src/utils/parseInput.ts';
 
 // core.js は emcc が吐く CommonJS だが、ルートの package.json が
 // "type": "module" なので Node は .js を ESM として読み、module.exports が効かない。
@@ -336,6 +337,38 @@ checkEq('B 木に全部入る',
 checkEq('最大ヒープの根が最大値', nodeValues(runAs('heap', ['setValues', '3 1 7 5'])).split(' ')[0], '7');
 checkEq('trie の単語の終わりの数', runAs('trie', ['setWords', 'car cat dog']).acceptingStates?.length, 3);
 checkEq('ハフマン木が1本にまとまる', runAs('huffman', ['setText', 'aabbbc']).rootCount, 1);
+
+section('相手のいない括弧');
+engine.setAlgorithm('brainfuck');
+engine.load('+++[>+<-', '');
+checkEq('動かす前に位置を知らせる', engine.getState({}).errorMessage,
+    '1行目の4文字目の [ に対応する ] がありません');
+
+section('入力の読み取り');
+const read = (parsed) => parsed.error || parsed.text;
+checkEq('空白と改行', read(parseValues(' 5 2\n9 ')), '5 2 9');
+checkEq('カンマと読点', read(parseValues('50,30、70，20')), '50 30 70 20');
+checkEq('全角の数字と符号', read(parseValues('５　－３ −７ +4')), '5 -3 -7 4');
+checkEq('空なら空のまま', read(parseValues('')), '');
+checkEq('端の値は使える', read(parseValues('-999 999')), '-999 999');
+checkEq('大きすぎる値', read(parseValues('5 1000 3')), '「1000」は使えません。使える値は -999〜999 です。');
+checkEq('とても大きい値', read(parseValues('5 -99999999999')), '「-99999999999」は使えません。使える値は -999〜999 です。');
+checkEq('端に寄せるもの', read(parseValues('5 99999999999 -1000', true)), '5 999 -999');
+checkEq('文字', read(parseValues('5 a 3', true)), '「a」は整数として読めません。');
+checkEq('小数', read(parseValues('1.5')), '「1.5」は整数として読めません。');
+checkEq('1つだけの欄', read(parseSingle(' ７ ')), '7');
+checkEq('1つだけの欄が空', read(parseSingle('')), '値を1つだけ入れてください。');
+checkEq('1つだけの欄に2つ', read(parseSingle('1 2')), '値を1つだけ入れてください。');
+const table = { push: { args: 1 }, pop: { args: 0 }, union: { args: 2, clamp: true } };
+checkEq('操作', read(parseOps('Push 5,pop\nunion 0 5000', table)), 'Push 5\npop\nunion 0 999');
+checkEq('知らない操作', read(parseOps('push 5\npsh 3', table)), '「psh」は操作として読めません。');
+checkEq('値が無い', read(parseOps('push', table)), '「push」に続く値が足りません。');
+checkEq('値の前に次の操作', read(parseOps('union 1 pop', table)), '「union 1」に続く値が足りません。');
+checkEq('値が文字', read(parseOps('push x', table)), '「x」は整数として読めません。');
+checkEq('値が大きい', read(parseOps('push 1234', table)), '「1234」は使えません。使える値は -999〜999 です。');
+checkEq('値の並びに constructor があっても壊れない', read(parseOps('constructor', table)), '「constructor」は操作として読めません。');
+checkEq('日本語の後ろの位置', byteToIndex('あ+😀-', 8), 4);
+checkEq('途中を指しても文字の頭になる', byteToIndex('あ+', 1), 0);
 
 section('状態の比較');
 check('NaN 同士と Infinity 同士は同じ', sameState({ a: [NaN, Infinity] }, { a: [NaN, Infinity] }));

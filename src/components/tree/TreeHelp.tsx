@@ -26,7 +26,7 @@ const BstHelp: React.FC<{ maxValues: number }> = ({ maxValues }) => (
 
         <h3>3. 値の入れ方</h3>
         <ul>
-            <li><b>この値で作り直す</b>：空白か改行で区切って値を並べる。左から順に挿入する</li>
+            <li><b>この値で作り直す</b>：空白、改行、カンマで区切って値を並べる。左から順に挿入する</li>
             <li><b>ランダム生成</b>：個数を決めると、重複しない値を選んで並べる</li>
         </ul>
         <pre style={codeBlock}>50 30 70 20 40 60 80</pre>
@@ -75,7 +75,7 @@ const HeapHelp: React.FC<{ maxValues: number }> = ({ maxValues }) => (
 
         <h3>3. 値の入れ方</h3>
         <ul>
-            <li><b>この値で作り直す</b>：空白か改行で区切って値を並べる。左から順に挿入する</li>
+            <li><b>この値で作り直す</b>：空白、改行、カンマで区切って値を並べる。左から順に挿入する</li>
             <li><b>ランダム生成</b>：個数を決めると、重複しない値を選んで並べる</li>
             <li><b>最大ヒープ</b>：外すと最小ヒープになり、小さい値が上に来る</li>
         </ul>
@@ -125,7 +125,7 @@ const HeapSortHelp: React.FC<{ maxValues: number }> = ({ maxValues }) => (
 
         <h3>3. 値の入れ方</h3>
         <ul>
-            <li><b>この値で作り直す</b>：空白か改行で区切って値を並べる。その並びのまま木に置く</li>
+            <li><b>この値で作り直す</b>：空白、改行、カンマで区切って値を並べる。その並びのまま木に置く</li>
             <li><b>ランダム生成</b>：個数を決めると、重複しない値を選んで並べる</li>
         </ul>
         <pre style={codeBlock}>20 40 30 80 50 70 60</pre>
@@ -269,7 +269,7 @@ const AvlHelp: React.FC<{ maxValues: number }> = ({ maxValues }) => (
 
         <h3>4. 値の入れ方</h3>
         <ul>
-            <li><b>この値で作り直す</b>：空白か改行で区切って値を並べる。左から順に挿入する</li>
+            <li><b>この値で作り直す</b>：空白、改行、カンマで区切って値を並べる。左から順に挿入する</li>
             <li><b>ランダム生成</b>：個数を決めると、重複しない値を選んで並べる</li>
         </ul>
         <pre style={codeBlock}>10 20 30 40 50 25</pre>
@@ -323,7 +323,7 @@ const BTreeHelp: React.FC<{ maxValues: number }> = ({ maxValues }) => (
 
         <h3>4. 値の入れ方</h3>
         <ul>
-            <li><b>この値で作り直す</b>：空白か改行で区切って値を並べる。左から順に挿入する</li>
+            <li><b>この値で作り直す</b>：空白、改行、カンマで区切って値を並べる。左から順に挿入する</li>
             <li><b>ランダム生成</b>：個数を決めると、重複しない値を選んで並べる</li>
         </ul>
         <pre style={codeBlock}>10 20 30 40 50 60 70</pre>
@@ -371,7 +371,7 @@ const SegTreeHelp: React.FC<{ maxValues: number }> = ({ maxValues }) => (
 
         <h3>3. 値と操作の入れ方</h3>
         <ul>
-            <li><b>配列</b>：空白か改行で区切って値を並べる。上限は {maxValues} 個</li>
+            <li><b>配列</b>：空白、改行、カンマで区切って値を並べる。上限は {maxValues} 個</li>
             <li><b>操作の並び</b>：1行に1つ。update に続けて添字と値、query に続けて区間の両端を書く。
                 範囲の外の番号は端に寄せる</li>
             <li><b>集約</b>：和 / 最小 / 最大。変えると最初から作り直す</li>
@@ -417,7 +417,7 @@ const FenwickHelp: React.FC<{ maxValues: number }> = ({ maxValues }) => (
 
         <h3>3. 値と操作の入れ方</h3>
         <ul>
-            <li><b>配列</b>：空白か改行で区切って値を並べる。上限は {maxValues} 個</li>
+            <li><b>配列</b>：空白、改行、カンマで区切って値を並べる。上限は {maxValues} 個</li>
             <li><b>操作の並び</b>：1行に1つ。add に続けて添字と足す値、sum に続けて添字を書く。
                 範囲の外の番号は端に寄せる</li>
             <li><b>ランダム生成</b>：個数を決めると、1〜9 の値と操作を作る</li>

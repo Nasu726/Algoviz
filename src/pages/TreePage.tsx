@@ -10,7 +10,8 @@ import { TreeHelp } from '../components/tree/TreeHelp';
 import { useKeyboardShortcuts } from '../hooks/keyboardShortcut';
 import { useLayoutTier } from '../hooks/useLayoutTier';
 import { usePlayback } from '../hooks/usePlayback';
-import { TREE_TITLE, treeAlgorithm, defaultValues, defaultOps, usesWords, usesText, usesOps } from '../components/tree/types';
+import { parseValues, parseOps } from '../utils/parseInput';
+import { TREE_TITLE, treeAlgorithm, defaultValues, defaultOps, usesWords, usesText, usesOps, opTable } from '../components/tree/types';
 import type { TreeVariant, Monoid } from '../components/tree/types';
 import type { VisualizerEngine, GraphState } from '../types/engine';
 
@@ -33,6 +34,7 @@ export const TreePage: React.FC<Props> = ({ engine, onBack, variant }) => {
     const [order, setOrder] = useState(4);
     const [opsText, setOpsText] = useState(defaultOps[variant] ?? '');
     const [monoid, setMonoid] = useState<Monoid>('sum');
+    const [inputError, setInputError] = useState('');
     const [count, setCount] = useState('10');
     const [state, setState] = useState<GraphState | null>(null);
     const [isLoaded, setIsLoaded] = useState(false);
@@ -56,10 +58,20 @@ export const TreePage: React.FC<Props> = ({ engine, onBack, variant }) => {
             readState();
         });
 
-    // 値を入れ直す。操作の並びも入れるものは、続けて操作も入れる
+    // 値を入れ直す。操作の並びも入れるものは、続けて操作も入れる。
+    // 読めないものがあれば、どちらも入れずに知らせる
     const loadInputs = () => {
-        engine.load(loadCommand, latest.current.valueText);
-        if (usesOps(variant)) engine.load('setOps', latest.current.opsText);
+        const { valueText, opsText } = latest.current;
+        const table = opTable[variant];
+        // 単語と文章は、どんな文字でも C++ 側が読める
+        const values = loadCommand === 'setValues'
+            ? parseValues(valueText, usesOps(variant)) : { text: valueText, error: '' };
+        const ops = table ? parseOps(opsText, table) : { text: '', error: '' };
+        const error = values.error || ops.error;
+        setInputError(error);
+        if (error) return;
+        engine.load(loadCommand, values.text);
+        if (table) engine.load('setOps', ops.text);
     };
 
     const applyValues = () => {
@@ -71,6 +83,7 @@ export const TreePage: React.FC<Props> = ({ engine, onBack, variant }) => {
     const generateRandom = () => {
         setIsPlaying(false);
         engine.load('genRandom', latest.current.count);
+        setInputError('');
         // 生成された値を入力欄にも反映する
         const s = engine.getState<GraphState>({});
         setState(s);
@@ -95,7 +108,7 @@ export const TreePage: React.FC<Props> = ({ engine, onBack, variant }) => {
         setIsPlaying(false);
         setOrder(v);
         engine.load('setOrder', String(v));
-        engine.load('setValues', latest.current.valueText);
+        loadInputs();
         readState();
     };
 
@@ -104,7 +117,7 @@ export const TreePage: React.FC<Props> = ({ engine, onBack, variant }) => {
         setIsPlaying(false);
         setMaxHeap(v);
         engine.load('setMaxHeap', v ? '1' : '0');
-        engine.load('setValues', latest.current.valueText);
+        loadInputs();
         readState();
     };
 
@@ -166,6 +179,7 @@ export const TreePage: React.FC<Props> = ({ engine, onBack, variant }) => {
                         setCount={setCount}
                         maxValues={maxValues}
                         onApply={applyValues}
+                        inputError={inputError}
                         onGenerateRandom={generateRandom}
                         compact={compact}
                     />

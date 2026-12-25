@@ -33,7 +33,7 @@ const Common: React.FC<{ maxValues: number; sample: string; heading: number }> =
     <>
         <h3>{heading}. 値の入れ方</h3>
         <ul>
-            <li><b>この値で並べ直す</b>：空白か改行で区切って値を並べる</li>
+            <li><b>この値で並べ直す</b>：空白、改行、カンマで区切って値を並べる</li>
             <li><b>ランダム生成</b>：個数を決めると、重複しない値を選んで並べる</li>
         </ul>
         <pre style={codeBlock}>{sample}</pre>
@@ -352,7 +352,7 @@ const SearchCommon: React.FC<{ maxValues: number; sample: string; heading: numbe
         <h3>{heading}. 値の入れ方</h3>
         <ul>
             <li><b>探す値</b>：入力して Enter か「この値を探す」。値の並びはそのまま</li>
-            <li><b>この値で作り直す</b>：空白か改行で区切って値を並べる</li>
+            <li><b>この値で作り直す</b>：空白、改行、カンマで区切って値を並べる</li>
             <li><b>ランダム生成</b>：個数を決めると、重複しない値を選んで並べる
                 {sortedNote ? ' (昇順で作ります)' : ''}</li>
         </ul>
