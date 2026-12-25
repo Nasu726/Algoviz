@@ -8,7 +8,8 @@ import { ArrayHelp } from '../components/array/ArrayHelp';
 import { useKeyboardShortcuts } from '../hooks/keyboardShortcut';
 import { useLayoutTier } from '../hooks/useLayoutTier';
 import { usePlayback } from '../hooks/usePlayback';
-import { ARRAY_TITLE, arrayAlgorithm, defaultValues, defaultTarget } from '../components/array/types';
+import { parseValues, parseOps, parseSingle } from '../utils/parseInput';
+import { ARRAY_TITLE, arrayAlgorithm, defaultValues, defaultTarget, opTable, clampsValues } from '../components/array/types';
 import type { ArrayVariant } from '../components/array/types';
 import type { VisualizerEngine, GraphState } from '../types/engine';
 
@@ -26,6 +27,8 @@ export const ArrayPage: React.FC<Props> = ({ engine, onBack, variant }) => {
 
     const [valueText, setValueText] = useState(defaultValues[variant]);
     const [targetText, setTargetText] = useState(defaultTarget[variant]);
+    const [valueError, setValueError] = useState('');
+    const [targetError, setTargetError] = useState('');
     const [count, setCount] = useState('12');
     const [state, setState] = useState<GraphState | null>(null);
     const [isLoaded, setIsLoaded] = useState(false);
@@ -48,20 +51,29 @@ export const ArrayPage: React.FC<Props> = ({ engine, onBack, variant }) => {
 
     const applyValues = () => {
         setIsPlaying(false);
-        engine.load('setValues', latest.current.valueText);
+        const table = opTable[variant];
+        const { text, error } = table ? parseOps(latest.current.valueText, table)
+            : parseValues(latest.current.valueText, clampsValues(variant));
+        setValueError(error);
+        if (error) return;
+        engine.load('setValues', text);
         readState();
     };
 
     // 探す値だけを変える。値の並びは作り直さない
     const applyTarget = () => {
         setIsPlaying(false);
-        engine.load('setTarget', latest.current.targetText);
+        const { text, error } = parseSingle(latest.current.targetText);
+        setTargetError(error);
+        if (error) return;
+        engine.load('setTarget', text);
         readState();
     };
 
     const generateRandom = () => {
         setIsPlaying(false);
         engine.load('genRandom', latest.current.count);
+        setValueError('');
         // 生成された値を入力欄にも反映する
         const s = engine.getState<GraphState>({});
         setState(s);
@@ -122,12 +134,14 @@ export const ArrayPage: React.FC<Props> = ({ engine, onBack, variant }) => {
                         targetText={targetText}
                         setTargetText={setTargetText}
                         onApplyTarget={applyTarget}
+                        targetError={targetError}
                         valueText={valueText}
                         setValueText={setValueText}
                         count={count}
                         setCount={setCount}
                         maxValues={maxValues}
                         onApply={applyValues}
+                        valueError={valueError}
                         onGenerateRandom={generateRandom}
                         options={options}
                         setOptions={applyOptions}

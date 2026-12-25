@@ -51,6 +51,13 @@ export const Check: React.FC<{
     </label>
 );
 
+/** 入力が読めなかったときの知らせ。直すまで前の値で動く */
+export const InputError: React.FC<{ message: string }> = ({ message }) => message === '' ? null : (
+    <p role="alert" style={{ margin: 0, color: '#c62828', lineHeight: 1.6, overflowWrap: 'anywhere' }}>
+        {message}図は前の値のままです。
+    </p>
+);
+
 // 数字だけを受け付ける入力欄
 export const NumberInput: React.FC<{
     value: string;

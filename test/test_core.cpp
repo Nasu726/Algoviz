@@ -610,6 +610,54 @@ static void testLoadSkipsToFirstCommand() {
     CHECK_EQ(std::string("これはコメント").size(), (size_t)f.pc);
 }
 
+static void testUnclosedStopsBeforeRunning() {
+    beginTest("相手のいない括弧は、動かす前に位置を知らせて止まる");
+
+    auto params = [] { val p = val::object(); p.set("start", 0); p.set("range", 1); return p; };
+    auto messageOf = [&](Brainfuck& bf) { return bf.getState(params())["errorMessage"].as<std::string>(); };
+
+    struct Case { const char* code; int pc; const char* message; };
+    const Case cases[] = {
+        {"+++[>+<-",      3, "1行目の4文字目の [ に対応する ] がありません"},
+        {"+]+",           1, "1行目の2文字目の ] に対応する [ がありません"},
+        {"[[-]",          0, "1行目の1文字目の [ に対応する ] がありません"},
+        {"+[-]\n>]",      6, "2行目の2文字目の ] に対応する [ がありません"},
+        {"あい[",         6, "1行目の3文字目の [ に対応する ] がありません"},
+        // 閉じ括弧が変数名に飲まれている
+        {"[!a]",          1, "1行目の2文字目の 変数宣言の ! が閉じていません"},
+    };
+    for (const auto& c : cases) {
+        for (bool toEnd : {false, true}) {
+            Brainfuck bf;
+            bf.load(c.code, "");
+            CHECK_EQ(messageOf(bf), std::string(c.message));
+            if (toEnd) bf.runToEnd(); else CHECK(!bf.step());
+            Fingerprint f = fingerprint(bf);
+            CHECK(f.isError);
+            CHECK_EQ(f.pc, c.pc);
+            CHECK_EQ(f.tape[0], 0); // 1つも実行していない
+        }
+    }
+
+    // 変数名の中の括弧は数えない
+    Brainfuck named;
+    named.load("!a[!+[-]", "");
+    named.runToEnd();
+    CHECK(!fingerprint(named).isError);
+
+    // 括弧がそろっていれば、閉じていない ! に着くまでは動く
+    Brainfuck late;
+    late.load("+[-]++ !x", "");
+    late.runToEnd();
+    CHECK_EQ(fingerprint(late).tape[0], 2);
+    CHECK_EQ(messageOf(late), std::string("1行目の8文字目の 変数宣言の ! が閉じていません"));
+
+    // 直して読み込み直せば動く
+    late.load("+[-]++", "");
+    late.runToEnd();
+    CHECK(!fingerprint(late).isError);
+}
+
 // ==========================================
 // テスト7: getState の表示範囲
 // ==========================================
@@ -6791,6 +6839,7 @@ int main(int argc, char** argv) {
     testStepBackRestoresInputAndOutput();
     testLoadResetsState();
     testLoadSkipsToFirstCommand();
+    testUnclosedStopsBeforeRunning();
     testGetStateWindow();
 
     beginSection("Graph");

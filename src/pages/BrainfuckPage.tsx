@@ -5,6 +5,7 @@ import { useKeyboardShortcuts } from '../hooks/keyboardShortcut';
 import { usePlayback } from '../hooks/usePlayback';
 import { useViewportWidth } from '../hooks/useViewportWidth';
 import { TapeViewer } from '../components/visualizers/TapeViewer';
+import { byteToIndex } from '../utils/parseInput';
 import type { VisualizerEngine, BrainfuckState, TapeCell } from '../types/engine';
 
 // ★大事：Props（親から受け取るもの）を定義
@@ -275,6 +276,9 @@ export const BrainfuckPage: React.FC<BrainfuckPageProps> = ({ engine, onBack }) 
     tapeData = displayState.tape;
   }
 
+  // 次の命令の位置。日本語のコメントがあると、バイト数と文字数はずれる
+  const pcIndex = state ? byteToIndex(code, state.pc) : 0;
+
   // === キーボードショートカット === 
   useKeyboardShortcuts({
     onEsc: !isHelpPopupOpen ? onBack : undefined,
@@ -335,7 +339,7 @@ export const BrainfuckPage: React.FC<BrainfuckPageProps> = ({ engine, onBack }) 
           <li><b>＞</b>： ポインタのインクリメント(右移動)</li>
           <li><b>＜</b>： ポインタのデクリメント(左移動)</li>
           <li><b>［</b>： ループ開始。ポインタが指すセルの値が0なら対応する閉じカッコ( ］)までジャンプする。while(tape[ptr]＞0)と等価</li>
-          <li><b>］</b>： ループ閉じ。ポインタが指すセルの値が0でないなら対応する開きカッコ(［ )までジャンプする。</li>
+          <li><b>］</b>： ループ閉じ。ポインタが指すセルの値が0でないなら対応する開きカッコ(［ )までジャンプする。対応するカッコが無いと、実行せずにその位置を知らせる</li>
           <li><b>，</b>： 標準入力を1byteだけ受け取る。2byte以上で表現される文字は1byteずつ読み取られるが、値はUTF-8の内部表現に依存する。(例：ö(246=0xF6) → 195 182)</li>
           <li><b>．</b>： 1byteの標準出力。ポインタが指すセルの値を表すビット列を出力する。()</li>
         </ul>
@@ -568,11 +572,11 @@ export const BrainfuckPage: React.FC<BrainfuckPageProps> = ({ engine, onBack }) 
           <div style={{ flex: '6', borderRight: '1px solid #ccc', position: 'relative', backgroundColor: '#fff', color: '#000' }}>
              {state && !editorMode && (
                <div ref={highlightDivRef} style={{ ...commonTextStyle, position: 'absolute', top: 0, left: 0, pointerEvents: 'none', color: 'transparent', margin: 0, zIndex: 1 }}>
-                 {code.substring(0, state.pc)}
+                 {code.substring(0, pcIndex)}
                  <span ref={highlightSpanRef} style={{ backgroundColor: 'rgba(255, 162, 0, 0.3)', outline: '1px solid orange' }}>
-                   {code[state.pc] || ' '}
+                   {code[pcIndex] || ' '}
                  </span>
-                 {code.substring(state.pc + 1)}
+                 {code.substring(pcIndex + 1)}
                </div>
              )}
              <textarea 

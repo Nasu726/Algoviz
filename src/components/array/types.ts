@@ -1,6 +1,8 @@
 // 配列のビジュアライザで共有する型。1ページ1アルゴリズムなので、
 // variant がそのままページの中身を決める。
 
+import type { OpTable } from '../../utils/parseInput';
+
 export type ArrayVariant =
     'bubble' | 'selection' | 'insertion' | 'shaker' | 'quick' | 'merge' | 'bucket' | 'radix'
     | 'linear' | 'binary'
@@ -12,6 +14,22 @@ export const isSearch = (v: ArrayVariant): boolean => v === 'linear' || v === 'b
 /** 値の並びではなく、操作の並びを入れるものか */
 export const usesOps = (v: ArrayVariant): boolean =>
     v === 'stack' || v === 'queue' || v === 'deque' || v === 'unionfind';
+
+/** 使える値の範囲が狭く、外れた値を C++ 側が端に寄せるものか */
+export const clampsValues = (v: ArrayVariant): boolean => v === 'bucket' || v === 'radix';
+
+const pushPop: OpTable = {
+    push: { args: 1 }, pushl: { args: 1 }, pushr: { args: 1 },
+    pop: { args: 0 }, popl: { args: 0 }, popr: { args: 0 },
+};
+
+/** usesOps のときに書ける操作 */
+export const opTable: Partial<Record<ArrayVariant, OpTable>> = {
+    stack: pushPop,
+    queue: pushPop,
+    deque: pushPop,
+    unionfind: { union: { args: 2, clamp: true }, find: { args: 1, clamp: true } },
+};
 
 export const ARRAY_TITLE: Record<ArrayVariant, string> = {
     bubble: 'バブルソート',

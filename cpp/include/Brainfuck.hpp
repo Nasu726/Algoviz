@@ -55,7 +55,12 @@ private:
 
     std::unordered_map<std::size_t, std::size_t> jumpTable; // ジャンプ先
     
-    void analyzeJump(); // 前処理
+    // 前処理。[ と ] を対応付ける。
+    // 戻り値は、対応する相手がいなくて動かせない文字の位置。無ければ code.length()
+    std::size_t analyzeJump();
+
+    // 相手のいない [ ] ! を、「2行目の5文字目の」のように位置を付けて説明する
+    std::string describeUnclosed(std::size_t pos) const;
 
     bool isValidCommand(char c) const;
 

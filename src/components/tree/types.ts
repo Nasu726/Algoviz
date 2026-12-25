@@ -1,6 +1,8 @@
 // 木のビジュアライザで共有する型。1ページ1アルゴリズムなので、
 // variant がそのままページの中身を決める。
 
+import type { OpTable } from '../../utils/parseInput';
+
 export type TreeVariant = 'bst' | 'heap' | 'heapsort' | 'trie' | 'huffman' | 'avl' | 'btree' | 'segtree'
     | 'fenwick';
 
@@ -18,6 +20,12 @@ export const TREE_TITLE: Record<TreeVariant, string> = {
 
 /** 値の列に加えて、操作の並びも入れる variant か */
 export const usesOps = (v: TreeVariant): boolean => v === 'segtree' || v === 'fenwick';
+
+/** usesOps のときに書ける操作。番号も値も、外れたら C++ 側が端に寄せる */
+export const opTable: Partial<Record<TreeVariant, OpTable>> = {
+    segtree: { update: { args: 2, clamp: true }, query: { args: 2, clamp: true } },
+    fenwick: { add: { args: 2, clamp: true }, sum: { args: 1, clamp: true } },
+};
 
 /** セグメント木の集約。どれも正しいセグメント木なので選ばせる */
 export type Monoid = 'sum' | 'min' | 'max';

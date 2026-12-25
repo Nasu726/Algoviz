@@ -9,22 +9,42 @@ Brainfuck::Brainfuck() {
 }
 
 // ジャンプ先の解析 ([ と ] の対応付け)
-void Brainfuck::analyzeJump() {
+std::size_t Brainfuck::analyzeJump() {
     jumpTable.clear();
     std::vector<std::size_t> stack;
 
     for (std::size_t i = 0; i < code.length(); ++i) {
-        if (code[i] == '[') {
+        if (code[i] == '!') {
+            // 変数名の中の括弧は命令ではない
+            std::size_t close = code.find('!', i + 1);
+            // 閉じていない ! は、そこに着いたときに知らせる (それまでは動かせる)。
+            // ただし括弧が開いたままなら、閉じ括弧が変数名に飲まれているので ! が原因
+            if (close == std::string::npos) return stack.empty() ? code.length() : i;
+            i = close;
+        } else if (code[i] == '[') {
             stack.push_back(i);
         } else if (code[i] == ']') {
-            if (!stack.empty()) {
-                std::size_t start = stack.back();
-                stack.pop_back();
-                jumpTable[start] = i;
-                jumpTable[i] = start;
-            }
+            if (stack.empty()) return i;
+            std::size_t start = stack.back();
+            stack.pop_back();
+            jumpTable[start] = i;
+            jumpTable[i] = start;
         }
     }
+    return stack.empty() ? code.length() : stack.back();
+}
+
+std::string Brainfuck::describeUnclosed(std::size_t pos) const {
+    int line = 1, column = 1;
+    for (std::size_t i = 0; i < pos; ++i) {
+        if (code[i] == '\n') { line++; column = 1; }
+        // UTF-8 の2バイト目以降は数えない
+        else if ((code[i] & 0xC0) != 0x80) column++;
+    }
+    const std::string at = std::to_string(line) + "行目の" + std::to_string(column) + "文字目の ";
+    if (code[pos] == '[') return at + "[ に対応する ] がありません";
+    if (code[pos] == ']') return at + "] に対応する [ がありません";
+    return at + "変数宣言の ! が閉じていません";
 }
 
 bool Brainfuck::isValidCommand(char c) const {
@@ -48,7 +68,15 @@ void Brainfuck::load(const std::string& source, const std::string& input) {
     history.clear();
 
     std::fill(tape.begin(), tape.end(), 0);
-    analyzeJump();
+
+    const std::size_t lonely = analyzeJump();
+    if (lonely < code.length()) {
+        // 動かす前に止める。pc は原因の文字を指すので、画面でもそこに色が付く
+        error = true;
+        errorMessage = describeUnclosed(lonely);
+        pc = lonely;
+        return;
+    }
 
     while(pc < code.length() && !isValidCommand(code[pc])){
         pc++;
@@ -85,7 +113,7 @@ bool Brainfuck::execOne(bool record) {
             }
             if(pc == code.length()){
                 error = true;
-                errorMessage = "変数宣言の！が閉じていない可能性があります";
+                errorMessage = describeUnclosed(tmp);
                 pc = tmp;
                 return false;
             }

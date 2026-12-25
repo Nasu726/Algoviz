@@ -1,6 +1,7 @@
 import React from 'react';
-import { Section, Check, NumberInput } from '../graph/panelParts';
-import { isSearch, usesOps } from './types';
+import { Section, Check, NumberInput, InputError } from '../graph/panelParts';
+import { MAX_ABS } from '../../utils/parseInput';
+import { isSearch, usesOps, clampsValues } from './types';
 import type { ArrayVariant } from './types';
 
 interface Props {
@@ -9,12 +10,14 @@ interface Props {
     targetText: string;
     setTargetText: (v: string) => void;
     onApplyTarget: () => void;
+    targetError: string;
     valueText: string;
     setValueText: (v: string) => void;
     count: string;
     setCount: (v: string) => void;
     maxValues: number;
     onApply: () => void;
+    valueError: string;
     onGenerateRandom: () => void;
     /** Union-Find だけ使う。工夫を使うか */
     options: { compress: boolean; bySize: boolean };
@@ -24,9 +27,9 @@ interface Props {
 
 // 実行前に決める設定。何を並べるか。
 export const ArraySetupPanel: React.FC<Props> = ({
-    variant, targetText, setTargetText, onApplyTarget,
+    variant, targetText, setTargetText, onApplyTarget, targetError,
     valueText, setValueText, count, setCount, maxValues,
-    onApply, onGenerateRandom, options, setOptions, compact,
+    onApply, valueError, onGenerateRandom, options, setOptions, compact,
 }) => {
     const fontSize = compact ? '12px' : '13px';
     const button: React.CSSProperties = { padding: '8px', cursor: 'pointer' };
@@ -49,6 +52,7 @@ export const ArraySetupPanel: React.FC<Props> = ({
                         style={{ width: '80px', fontFamily: 'monospace', padding: '4px' }}
                     />
                     <button onClick={onApplyTarget} style={button}>🔍 この値を探す</button>
+                    <InputError message={targetError} />
                 </Section>
             )}
 
@@ -72,6 +76,7 @@ export const ArraySetupPanel: React.FC<Props> = ({
                     📝 {ops ? 'この並びで動かす'
                         : search ? 'この値で作り直す' : 'この値で並べ直す'}
                 </button>
+                <InputError message={valueError} />
             </Section>
 
             {unionFind && (
@@ -98,9 +103,9 @@ export const ArraySetupPanel: React.FC<Props> = ({
                     ? (unionFind
                         ? `1行に1つ、union に続けて2つの番号、find に続けて1つの番号と書きます (番号は 0 始まり、19 まで)。上限は ${maxValues} 個です。`
                         : deque
-                        ? `1行に1つ、pushL / pushR に続けて値、popL / popR と書きます。上限は ${maxValues} 個です。`
-                        : `1行に1つ、push に続けて値、pop と書きます。上限は ${maxValues} 個です。`)
-                    : `値は左から順に並びます。上限は ${maxValues} 個です。${variant === 'binary' ? ' ランダム生成は昇順で作ります。' : ''}${variant === 'bucket' ? ' 値は 0〜9 です (外れた値は端に寄せます)。' : ''}${variant === 'radix' ? ' 値は 0〜15 です (外れた値は端に寄せます)。' : ''}`}
+                        ? `1行に1つ、pushL / pushR に続けて値、popL / popR と書きます。使える値は -${MAX_ABS}〜${MAX_ABS}、上限は ${maxValues} 個です。`
+                        : `1行に1つ、push に続けて値、pop と書きます。使える値は -${MAX_ABS}〜${MAX_ABS}、上限は ${maxValues} 個です。`)
+                    : `値は左から順に並びます。上限は ${maxValues} 個です。${clampsValues(variant) ? '' : ` 使える値は -${MAX_ABS}〜${MAX_ABS} です。`}${variant === 'binary' ? ' ランダム生成は昇順で作ります。' : ''}${variant === 'bucket' ? ' 値は 0〜9 です (外れた値は端に寄せます)。' : ''}${variant === 'radix' ? ' 値は 0〜15 です (外れた値は端に寄せます)。' : ''}`}
             </p>
         </div>
     );

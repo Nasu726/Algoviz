@@ -228,6 +228,73 @@ cases.push(['/brainfuck', async (s) => {
     s.check(`最初に入っているコードが動く (出力: ${text})`, text.trim() === 'Hello, World!');
 }]);
 
+cases.push(['読めない入力', async (s) => {
+    const alert = s.page.getByRole('alert');
+    const says = async (label, text) => s.check(`${label} (実際: ${await alert.allInnerTexts()})`,
+        (await alert.allInnerTexts()).join() === text);
+    const box = s.page.locator('textarea').first();
+
+    await s.open('/tree/bst');
+    await box.fill('50 30 70');
+    await s.press('📝 この値で作り直す');
+    await s.press('一気に実行');
+    const spaces = await s.shot();
+    await box.fill('50,30、７０');
+    await s.press('📝 この値で作り直す');
+    await s.press('一気に実行');
+    const commas = await s.shot();
+    s.check('カンマと全角でも同じ木になる', same(spaces, commas), { spaces, commas });
+
+    await box.fill('50 1234 70');
+    await s.press('📝 この値で作り直す');
+    await says('大きすぎる値を知らせる', '「1234」は使えません。使える値は -999〜999 です。図は前の値のままです。');
+    const kept = await s.shot();
+    s.check('知らせている間は図が変わらない', same(commas, kept), { commas, kept });
+
+    await box.fill('50 999 -999');
+    await s.press('📝 この値で作り直す');
+    await says('直すと消える', '');
+    await s.press('一気に実行');
+    const fixed = await s.shot();
+    s.check('直すと図が変わる', !same(kept, fixed), { kept, fixed });
+
+    await s.open('/array/linear');
+    await box.fill('5 2 x 9');
+    await s.press('📝 この値で作り直す');
+    await says('文字を知らせる', '「x」は整数として読めません。図は前の値のままです。');
+    await s.press('ランダム生成');
+    await says('ランダム生成で消える', '');
+    await s.page.locator('input').first().fill('');
+    await s.press('🔍 この値を探す');
+    await says('探す値が空', '値を1つだけ入れてください。図は前の値のままです。');
+
+    await s.open('/tree/fenwick');
+    await s.page.locator('textarea').nth(1).fill('add 3');
+    await s.press('📝 この配列と操作で動かす');
+    await says('操作の値が足りない', '「add 3」に続く値が足りません。図は前の値のままです。');
+
+    await s.open('/array/stack');
+    await box.fill('push 5\npsh 2');
+    await s.press('📝 この並びで動かす');
+    await says('知らない操作を知らせる', '「psh」は操作として読めません。図は前の値のままです。');
+}]);
+
+cases.push(['閉じていない括弧', async (s) => {
+    await s.page.setViewportSize(DESKTOP);
+    await s.page.goto('/brainfuck');
+    const seen = [];
+    s.page.on('dialog', (d) => { seen.push(d.message()); d.accept(); });
+    for (const button of ['一気に実行', '進む']) {
+        await s.page.locator('textarea').first().fill('こめんと\n+++[>+<-');
+        await s.press(button);
+        await s.page.waitForTimeout(300);
+    }
+    s.check(`押すたびに1回だけ位置を知らせる (${seen.join(' / ')})`, seen.length === 2
+        && seen.every((m) => m === '2行目の4文字目の [ に対応する ] がありません'));
+    const marked = await s.page.locator('span[style*="outline"]').innerText();
+    s.check(`原因の括弧に色が付く (${marked})`, marked === '[');
+}]);
+
 cases.push(['一覧', async (s) => {
     const listed = new Set(paths('../src/pages/Menu.tsx'));
     const missing = routes.filter((p) => p !== '/graph' && !listed.has(p));

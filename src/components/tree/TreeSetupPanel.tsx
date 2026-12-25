@@ -1,5 +1,6 @@
 import React from 'react';
-import { Section, NumberInput, Check } from '../graph/panelParts';
+import { Section, NumberInput, Check, InputError } from '../graph/panelParts';
+import { MAX_ABS } from '../../utils/parseInput';
 import { usesWords, usesText, usesOps, defaultOps } from './types';
 import type { TreeVariant, Monoid } from './types';
 
@@ -22,6 +23,7 @@ interface Props {
     setCount: (v: string) => void;
     maxValues: number;
     onApply: () => void;
+    inputError: string;
     onGenerateRandom: () => void;
     compact?: boolean;
 }
@@ -31,7 +33,7 @@ export const TreeSetupPanel: React.FC<Props> = ({
     variant, maxHeap, setMaxHeap, order, setOrder,
     opsText, setOpsText, monoid, setMonoid,
     valueText, setValueText, count, setCount, maxValues,
-    onApply, onGenerateRandom, compact,
+    onApply, inputError, onGenerateRandom, compact,
 }) => {
     const fontSize = compact ? '12px' : '13px';
     const button: React.CSSProperties = { padding: '8px', cursor: 'pointer' };
@@ -73,6 +75,7 @@ export const TreeSetupPanel: React.FC<Props> = ({
                     📝 {text ? 'この文章で作り直す' : words ? 'この単語で作り直す'
                         : ops ? 'この配列と操作で動かす' : 'この値で作り直す'}
                 </button>
+                <InputError message={inputError} />
             </Section>
 
             {/* どれも正しいセグメント木で、分類では決まらないので選ばせる */}
@@ -122,14 +125,14 @@ export const TreeSetupPanel: React.FC<Props> = ({
                 {text
                     ? `文章に出てくる文字を数えます。空白は数えません。文字の種類の上限は ${maxValues} です。`
                     : variant === 'fenwick'
-                    ? `配列は左から添字 1, 2, 3, … です。上限は ${maxValues} 個です。操作は1行に1つ、add に続けて添字と足す値、sum に続けて添字 i と書きます (a[1] から a[i] までの和)。`
+                    ? `配列は左から添字 1, 2, 3, … です。上限は ${maxValues} 個です。操作は1行に1つ、add に続けて添字と足す値、sum に続けて添字 i と書きます (a[1] から a[i] までの和)。値は -99〜99 です (外れた値は端に寄せます)。`
                     : ops
-                    ? `配列は左から添字 0, 1, 2, … です。上限は ${maxValues} 個です。操作は1行に1つ、update に続けて添字と値、query に続けて区間の両端 l r と書きます (半開区間 [l, r))。`
+                    ? `配列は左から添字 0, 1, 2, … です。上限は ${maxValues} 個です。操作は1行に1つ、update に続けて添字と値、query に続けて区間の両端 l r と書きます (半開区間 [l, r))。値は -99〜99 です (外れた値は端に寄せます)。`
                     : words
                     ? `単語は空白で区切って、左から順に挿入します。上限は ${maxValues} 個です。`
                     : variant === 'heapsort'
-                    ? `値はその並びのまま木に置きます。上限は ${maxValues} 個です。`
-                    : `値は左から順に挿入します。上限は ${maxValues} 個です。`}
+                    ? `値はその並びのまま木に置きます。上限は ${maxValues} 個、使える値は -${MAX_ABS}〜${MAX_ABS} です。`
+                    : `値は左から順に挿入します。上限は ${maxValues} 個、使える値は -${MAX_ABS}〜${MAX_ABS} です。`}
             </p>
         </div>
     );
